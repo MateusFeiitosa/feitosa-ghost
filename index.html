@@ -1,0 +1,238 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>FeitosaGhost Pro Settings</title>
+
+<script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-app.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-firestore.js"></script>
+
+<style>
+*{margin:0;padding:0;box-sizing:border-box;font-family:Arial;}
+
+body{
+background:linear-gradient(180deg,#0a0a0a,#121212);
+color:#fff;
+}
+
+.header{
+text-align:center;
+padding:20px;
+}
+
+.logo{
+width:120px;
+margin-bottom:10px;
+}
+
+.card{
+background:#181818;
+margin:15px;
+padding:15px;
+border-radius:15px;
+box-shadow:0 0 15px rgba(0,0,0,0.5);
+}
+
+.plan{
+background:#222;
+padding:12px;
+border-radius:10px;
+margin-top:10px;
+display:flex;
+justify-content:space-between;
+align-items:center;
+}
+
+button{
+padding:10px;
+border:none;
+border-radius:10px;
+background:linear-gradient(90deg,#ff2e2e,#ff6b6b);
+color:#fff;
+font-weight:bold;
+}
+
+input{
+width:100%;
+padding:10px;
+margin-top:8px;
+border-radius:8px;
+border:none;
+background:#222;
+color:#fff;
+}
+
+.result{
+color:#00ff88;
+font-weight:bold;
+margin-top:10px;
+}
+
+.msg{
+background:#222;
+padding:10px;
+margin-top:8px;
+border-radius:10px;
+}
+</style>
+
+</head>
+<body>
+
+<div class="header">
+<img src="logo.png" class="logo">
+<h1>👻 FeitosaGhost</h1>
+<p>Pro Settings</p>
+<small>Mobile Performance & Optimization</small>
+</div>
+
+<div class="card">
+<h3>🛒 Checkout</h3>
+
+<div class="plan">
+<span>Plano 7 dias</span>
+<button onclick="comprar(7)">R$ 10</button>
+</div>
+
+<div class="plan">
+<span>Plano 15 dias</span>
+<button onclick="comprar(15)">R$ 18</button>
+</div>
+
+<div class="plan">
+<span>Plano 30 dias</span>
+<button onclick="comprar(30)">R$ 30</button>
+</div>
+
+<p style="margin-top:10px;font-size:12px;">PIX</p>
+<input value="a2ee2792-600e-44e2-99fb-db53646caff0" readonly>
+</div>
+
+<div class="card">
+<h3>📸 Comprovante</h3>
+<input id="nome" placeholder="Seu nome">
+<input type="file" id="comprovante">
+<button onclick="enviarPagamento()">Enviar</button>
+</div>
+
+<div class="card">
+<h3>🔐 Acesso</h3>
+<input id="key" placeholder="Digite sua key">
+<button onclick="login()">Entrar</button>
+</div>
+
+<div class="card" id="painel" style="display:none;">
+<h3>⚙️ Configuração</h3>
+
+<input id="dpi" placeholder="DPI">
+<input id="fps" placeholder="FPS">
+<input id="screen" placeholder="Tela">
+<input id="skill" placeholder="Nível">
+<input id="style" placeholder="Estilo">
+
+<button onclick="gerar()">GERAR</button>
+<div id="res" class="result"></div>
+
+<hr style="margin:15px 0;border-color:#333;">
+
+<h3>💬 Suporte</h3>
+<input id="msg" placeholder="Mensagem">
+<button onclick="enviarMsg()">Enviar</button>
+
+<div id="chat"></div>
+</div>
+
+<script>
+const firebaseConfig = {
+  apiKey: "AIzaSyABC123...",
+  authDomain: "SEU_PROJETO.firebaseapp.com",
+  projectId: "SEU_PROJETO"
+};
+
+firebase.initializeApp(firebaseConfig);
+const db = firebase.firestore();
+
+let planoEscolhido = 0;
+let userKey = "";
+
+function comprar(dias){
+ planoEscolhido = dias;
+ alert("Faça o PIX e envie o comprovante");
+}
+
+async function enviarPagamento(){
+ let nome = document.getElementById("nome").value;
+ let file = document.getElementById("comprovante").files[0];
+
+ if(!file || planoEscolhido===0){
+  alert("Selecione plano e comprovante");
+  return;
+ }
+
+ let reader = new FileReader();
+
+ reader.onload = async function(){
+  await db.collection("pagamentos").add({
+    nome,
+    dias:planoEscolhido,
+    img:reader.result,
+    status:"pendente",
+    time:Date.now()
+  });
+
+  alert("Enviado! Aguarde aprovação");
+ }
+
+ reader.readAsDataURL(file);
+}
+
+async function login(){
+ let key = document.getElementById("key").value;
+
+ let doc = await db.collection("keys").doc(key).get();
+
+ if(!doc.exists){ alert("Key inválida"); return; }
+
+ let d = doc.data();
+
+ if(!d.ativo || Date.now()>d.expira){
+  alert("Key inválida/expirada");
+  return;
+ }
+
+ userKey = key;
+ document.getElementById("painel").style.display="block";
+ carregarChat();
+}
+
+function clamp(x,min,max){return Math.max(min,Math.min(max,x));}
+
+function gerar(){
+ let geral = clamp((120-(screen.value*2.5)+(fps.value/10)+(dpi.value*0.3)+(skill.value*5)+(style.value*4)),50,100);
+ document.getElementById("res").innerHTML="Resultado: "+geral.toFixed(0);
+}
+
+function enviarMsg(){
+ db.collection("chat").add({
+  user:userKey,
+  texto:msg.value,
+  time:Date.now()
+ });
+ msg.value="";
+}
+
+function carregarChat(){
+ db.collection("chat").orderBy("time").onSnapshot(snap=>{
+  chat.innerHTML="";
+  snap.forEach(doc=>{
+    let d=doc.data();
+    if(d.user===userKey || d.user==="admin"){
+      chat.innerHTML+=<div class="msg">${d.texto}</div>;
+    }
+  });
+ });
+}
+</script>
+
+</body>
+</html>
